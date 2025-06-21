@@ -1,5 +1,5 @@
 <div align="center">
-             <img src="/TideTimes.png" width="300" />
+             <img src="/TideTimes/TideTimes.png" width="300" />
 </div>
 
 # TideTimes
