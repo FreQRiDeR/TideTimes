@@ -1,5 +1,5 @@
 <div align="center">
-             <img src="USB_Connect/TideTimes.png" width="300" />
+             <img src="/TideTimes.png" width="300" />
 </div>
 
 # TideTimes
