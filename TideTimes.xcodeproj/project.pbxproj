@@ -27,6 +27,8 @@
 		8A1234561234567800000014 /* TideGraph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TideGraph.swift; sourceTree = "<group>"; };
 		8A1234561234567800000015 /* TideTimes.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TideTimes.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8A1234561234567800000016 /* TideTimes-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "TideTimes-Info.plist"; sourceTree = "<group>"; };
+		DC12FEB72E06FF9100712C14 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+		DC12FEB82E06FF9100712C14 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		DCABCCAE2DFD201F00A1862C /* TideTimes.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = TideTimes.png; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -44,6 +46,8 @@
 		8A1234561234567800000018 = {
 			isa = PBXGroup;
 			children = (
+				DC12FEB72E06FF9100712C14 /* LICENSE */,
+				DC12FEB82E06FF9100712C14 /* README.md */,
 				8A1234561234567800000019 /* TideTimes */,
 				8A1234561234567800000020 /* Products */,
 			);
