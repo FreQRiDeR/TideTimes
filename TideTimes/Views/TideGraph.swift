@@ -71,19 +71,26 @@ struct TideGraph: View {
         print("   Timezone: \(TimeZone.current.identifier) (GMT\(TimeZone.current.secondsFromGMT()/3600))")
 
         let filteredExtremes = extremeData.filter { extreme in
-            // Convert GMT to local time for filtering
-            let localExtremeTime = convertGMTToLocal(extreme.time)
-            let isInRange = localExtremeTime >= startTime && localExtremeTime < endTime
+            // The extreme.time Date is already correct - it represents the absolute moment
+            // We just need to check if it falls within our local day window
+            let isInRange = extreme.time >= startTime && extreme.time < endTime
 
-            print("   \(extreme.type.rawValue): GMT=\(extreme.time), Local=\(formatter.string(from: localExtremeTime)), InRange=\(isInRange)")
+            let gmtFormatter = DateFormatter()
+            gmtFormatter.dateFormat = "MMM d h:mm a"
+            gmtFormatter.timeZone = TimeZone(identifier: "GMT")
+            
+            let localFormatter = DateFormatter()
+            localFormatter.dateFormat = "MMM d h:mm a"
+            localFormatter.timeZone = TimeZone.current
+
+            print("   \(extreme.type.rawValue): GMT=\(gmtFormatter.string(from: extreme.time)), Local=\(localFormatter.string(from: extreme.time)), InRange=\(isInRange)")
 
             return isInRange
         }
 
         print("🔍 FILTERED EXTREMES: \(filteredExtremes.count) out of \(extremeData.count) total")
         for extreme in filteredExtremes {
-            let localTime = convertGMTToLocal(extreme.time)
-            print("   \(extreme.type.rawValue): \(formatter.string(from: localTime)) - \(String(format: "%.1f", extreme.height)) ft")
+            print("   \(extreme.type.rawValue): \(formatter.string(from: extreme.time)) - \(String(format: "%.1f", extreme.height)) ft")
         }
         
         return filteredExtremes
@@ -96,12 +103,12 @@ struct TideGraph: View {
         let startTime = getStartTime(for: currentTime) // Midnight today
         let endTime = getEndTime(for: currentTime)     // Midnight tomorrow
         
-        // Convert GMT data time to local time
-        let localDataTime = convertGMTToLocal(time)
+        // time is already a proper Date object representing the correct moment
+        // No conversion needed
         
         // Calculate position as fraction of the full day
         let totalDaySeconds = endTime.timeIntervalSince(startTime) // Should be 86400 (24 hours)
-        let timeFromStart = localDataTime.timeIntervalSince(startTime)
+        let timeFromStart = time.timeIntervalSince(startTime)
         let fraction = timeFromStart / totalDaySeconds
         
         return width * CGFloat(fraction)
@@ -138,11 +145,10 @@ struct TideGraph: View {
 
     // Helper function to convert GMT time to local time
     private func convertGMTToLocal(_ gmtTime: Date) -> Date {
-        // NOAA returns times in GMT timezone, but they represent the LOCAL time at the station
-        // We just need to add the timezone offset
-        let offset = TimeZone.current.secondsFromGMT(for: gmtTime)
-        let localTime = gmtTime.addingTimeInterval(TimeInterval(offset))
-        return localTime
+        // The Date object from NOAA is already in GMT/UTC
+        // We just return it as-is because Date is timezone-agnostic
+        // The formatting will handle the display timezone
+        return gmtTime
     }
 
     // MARK: - Body
@@ -237,10 +243,8 @@ struct TideGraph: View {
                 let (closestBefore, closestAfter) = nearestTidePoints(to: localNow)
                 if let before = closestBefore, let after = closestAfter {
                     // Linear interpolation for current tide height
-                    let beforeLocal = convertGMTToLocal(before.time)
-                    let afterLocal = convertGMTToLocal(after.time)
-                    let total = afterLocal.timeIntervalSince(beforeLocal)
-                    let elapsed = localNow.timeIntervalSince(beforeLocal)
+                    let total = after.time.timeIntervalSince(before.time)
+                    let elapsed = localNow.timeIntervalSince(before.time)
                     let ratio = total > 0 ? elapsed / total : 0
                     let interpolatedHeight = before.height + (after.height - before.height) * ratio
                     let x = nowX
@@ -248,8 +252,8 @@ struct TideGraph: View {
                     
                     let _ = {
                         print("📍 CURRENT HEIGHT INTERPOLATION:")
-                        print("   Before: \(String(format: "%.1f", before.height)) ft at \(beforeLocal)")
-                        print("   After: \(String(format: "%.1f", after.height)) ft at \(afterLocal)")
+                        print("   Before: \(String(format: "%.1f", before.height)) ft at \(before.time)")
+                        print("   After: \(String(format: "%.1f", after.height)) ft at \(after.time)")
                         print("   Interpolated: \(String(format: "%.1f", interpolatedHeight)) ft")
                     }()
                     
@@ -278,20 +282,17 @@ struct TideGraph: View {
 
     // Helper to find the two closest tideData points around a given time
     private func nearestTidePoints(to time: Date) -> (TideData?, TideData?) {
-        // Convert current local time to GMT to match against GMT tide data
-        let gmtTime = convertLocalToGMT(time)
+        // time is already a proper Date, tide data times are also proper Dates
+        // No conversion needed
         let sorted = tideData.sorted { $0.time < $1.time }
-        let before = sorted.last(where: { $0.time <= gmtTime })
-        let after = sorted.first(where: { $0.time >= gmtTime })
+        let before = sorted.last(where: { $0.time <= time })
+        let after = sorted.first(where: { $0.time >= time })
         return (before, after)
     }
     
-    // Helper to convert local time to GMT
+    // Helper to convert local time to GMT (not needed anymore but keeping for compatibility)
     private func convertLocalToGMT(_ localTime: Date) -> Date {
-        // Convert local time back to GMT by subtracting the offset
-        let offset = TimeZone.current.secondsFromGMT(for: localTime)
-        let gmtTime = localTime.addingTimeInterval(TimeInterval(-offset))
-        return gmtTime
+        return localTime
     }
 }
 
