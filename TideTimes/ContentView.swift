@@ -245,12 +245,8 @@ struct TideTimeRow: View {
         let formatter = DateFormatter()
         formatter.dateFormat = "h:mm a"
         formatter.timeZone = TimeZone.current
-
-        // Convert GMT time to local time
-        let timeZone = TimeZone.current
-        let gmtOffset = timeZone.secondsFromGMT(for: gmtTime)
-        let localTime = gmtTime.addingTimeInterval(TimeInterval(gmtOffset))
-
+        let offset = TimeZone.current.secondsFromGMT(for: gmtTime)
+        let localTime = gmtTime.addingTimeInterval(TimeInterval(offset))
         return formatter.string(from: localTime)
     }
 }
