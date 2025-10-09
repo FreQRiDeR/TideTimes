@@ -36,10 +36,14 @@ final class TideViewModel: NSObject, ObservableObject {
     @Published private(set) var locationHistory: [TideStation] = []
 
     /// Only the exact NOAA extreme tides (usually 4 per day) that should be displayed in the list
-    /// This returns exactly the same tides that have dots plotted on the graph
+    /// This returns exactly the same tides that have dots plotted on the graph, filtered to the current local day
     var exactExtremeTides: [TideData] {
-        // Return the official NOAA extremes directly - should be exactly 4 tides
-        return extremeData.sorted { $0.time < $1.time }
+        let calendar = Calendar.current
+        let now = Date()
+        let startOfDay = calendar.startOfDay(for: now)
+        let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay)!
+        // Filter extremes to only those in the current local day
+        return extremeData.filter { $0.time >= startOfDay && $0.time < endOfDay }.sorted { $0.time < $1.time }
     }
 
     /// The current tide height from NOAA's real-time data
