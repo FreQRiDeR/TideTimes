@@ -13,7 +13,7 @@
 - Written in Swift for iOS
 - Ipa is unsigned. Install with TrollStore, permasigner, Sideloady, etc.
 
-
+------------------------------------------------------------------------
 
 
 <div align="left">
