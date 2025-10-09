@@ -1,4 +1,4 @@
-<div align="left">
+<div align="center">
              <img src="/TideTimes/TideTimes.png" width="400" />
 </div>
 
@@ -11,3 +11,9 @@
   on red line
 - Coding experiment started in Cursor, edited by Git Copilot, Augment
 - Written in Swift for iOS
+- Ipa is unsigned. Install with TrollStore, permasigner, Sideloady, etc.
+
+
+<div align="center">
+             <img src="/TideTimes/screenshot.png" width="400" />
+</div>
