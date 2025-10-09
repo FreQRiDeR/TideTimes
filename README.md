@@ -14,6 +14,6 @@
 - Ipa is unsigned. Install with TrollStore, permasigner, Sideloady, etc.
 
 
-<div align="center">
+<div align="left">
              <img src="/TideTimes/screenshot.png" width="400" />
 </div>
