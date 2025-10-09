@@ -240,14 +240,12 @@ struct TideTimeRow: View {
         .cornerRadius(12)
     }
 
-    // Helper function to format tide time in local timezone
-    private func formatTideTime(_ gmtTime: Date) -> String {
+    // FIXED: Format tide time correctly - Date is already correct, just format with local timezone
+    private func formatTideTime(_ time: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "h:mm a"
         formatter.timeZone = TimeZone.current
-        let offset = TimeZone.current.secondsFromGMT(for: gmtTime)
-        let localTime = gmtTime.addingTimeInterval(TimeInterval(offset))
-        return formatter.string(from: localTime)
+        return formatter.string(from: time)
     }
 }
 
