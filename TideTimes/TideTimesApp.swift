@@ -2,7 +2,7 @@
 //  TideTimesApp.swift
 //  TideTimes
 //
-//  Created by terraMODA on 6/12/25.
+//  Created by FreQRiDeR on 6/12/25.
 //
 
 import SwiftUI

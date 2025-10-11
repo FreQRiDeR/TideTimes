@@ -2,7 +2,7 @@
 //  ContentView.swift
 //  TideTimes
 //
-//  Created by terraMODA on 6/12/25.
+//  Created by FreQRiDeR on 6/12/25.
 //
 
 import SwiftUI
@@ -156,6 +156,7 @@ struct ContentView: View {
                                         extremeData: viewModel.extremeData,
                                         width: UIScreen.main.bounds.width - 40,
                                         height: 200,
+                                        currentTideHeight: viewModel.currentTideHeight,
                                         onRefreshData: {
                                             Task {
                                                 await viewModel.fetchTideData()

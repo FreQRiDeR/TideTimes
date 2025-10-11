@@ -40,8 +40,6 @@ struct NOAAExtremeResponse: Codable {
     let predictions: [NOAAExtreme]
 }
 
-
-
 /// NOAA real-time water level data structure
 struct NOAAWaterLevel: Codable {
     let t: String  // time
@@ -76,16 +74,14 @@ class TideService: NSObject {
     
     // MARK: - Public Methods
     
-    /// Fetches tide data for a specific station and date
+    /// Fetches tide prediction data for a specific station and date
     /// - Parameters:
     ///   - station: The tide station to fetch data for
     ///   - date: The date to fetch data for
-    /// - Returns: Array of tide data points
+    /// - Returns: Array of tide data points (predictions only)
     func fetchTideData(for station: TideStation, date: Date) async throws -> [TideData] {
-        // Return ONLY continuous data for curve and current height calculation
         let continuousData = try await fetchTidePredictions(for: station, date: date)
 
-        // DEBUG: Print continuous data summary
         print("📈 NOAA CONTINUOUS DATA:")
         print("📍 Station: \(station.name) (\(station.id))")
         print("🔢 Total continuous points: \(continuousData.count)")
@@ -101,7 +97,6 @@ class TideService: NSObject {
     }
 
     func fetchTideExtremeData(for station: TideStation, date: Date) async throws -> [TideData] {
-        // Use NOAA's official extreme predictions for reliable high/low times
         let extremeResult = try await fetchTideExtremes(for: station, date: date)
 
         print("🌊 NOAA OFFICIAL EXTREME TIDES:")
@@ -120,7 +115,6 @@ class TideService: NSObject {
 
         let sortedExtremes = exactExtremes.sorted { $0.time < $1.time }
 
-        // Ensure we return exactly 4 tides (2 high, 2 low) for the day
         let calendar = Calendar.current
         let startOfDay = calendar.startOfDay(for: date)
         let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay)!
@@ -143,83 +137,10 @@ class TideService: NSObject {
         return finalTides
     }
 
-    /// Calculate high and low tide extremes from actual water level data
-    private func calculateExtremesFromActualData(_ data: [TideData]) -> [TideData] {
-        guard data.count >= 20 else {
-            print("❌ Not enough data points (\(data.count)) to calculate extremes")
-            return []
-        }
-
-        let sortedData = data.sorted { $0.time < $1.time }
-        print("🔍 ANALYZING \(sortedData.count) DATA POINTS FOR EXTREMES:")
-        print("📊 Height range: \(String(format: "%.1f", sortedData.map { $0.height }.min() ?? 0)) - \(String(format: "%.1f", sortedData.map { $0.height }.max() ?? 0)) ft")
-        print("⏰ Time range: \(sortedData.first?.time ?? Date()) to \(sortedData.last?.time ?? Date())")
-
-        var extremes: [TideData] = []
-
-        // Use a larger window to find significant extremes (about 1 hour of data)
-        let windowSize = max(10, sortedData.count / 24) // Roughly 1 hour worth of data points
-
-        for i in windowSize..<(sortedData.count - windowSize) {
-            let current = sortedData[i]
-            var isLocalMax = true
-            var isLocalMin = true
-
-            // Check against all points in the window
-            for j in (i - windowSize)...(i + windowSize) {
-                if j != i {
-                    if sortedData[j].height >= current.height {
-                        isLocalMax = false
-                    }
-                    if sortedData[j].height <= current.height {
-                        isLocalMin = false
-                    }
-                }
-            }
-
-            if isLocalMax {
-                extremes.append(TideData(time: current.time, height: current.height, type: .high, isExactExtreme: true))
-                print("🔺 Found HIGH at \(current.time): \(String(format: "%.3f", current.height)) ft")
-            } else if isLocalMin {
-                extremes.append(TideData(time: current.time, height: current.height, type: .low, isExactExtreme: true))
-                print("🔻 Found LOW at \(current.time): \(String(format: "%.3f", current.height)) ft")
-            }
-        }
-
-        // Filter to get the most significant extremes spread across the day
-        let sortedExtremes = extremes.sorted { $0.time < $1.time }
-
-        // Take up to 4 extremes, ensuring they're spread out
-        var finalExtremes: [TideData] = []
-        var lastTime: Date?
-
-        for extreme in sortedExtremes {
-            if let last = lastTime {
-                // Only include if it's at least 3 hours from the last extreme
-                if extreme.time.timeIntervalSince(last) >= 3 * 3600 {
-                    finalExtremes.append(extreme)
-                    lastTime = extreme.time
-                }
-            } else {
-                finalExtremes.append(extreme)
-                lastTime = extreme.time
-            }
-
-            if finalExtremes.count >= 4 { break }
-        }
-
-        print("✅ CALCULATED \(finalExtremes.count) EXTREMES FROM ACTUAL DATA")
-        return finalExtremes
-    }
-
     /// Fetches the current real-time tide height for a specific station
-    /// - Parameter station: The tide station to fetch current data for
-    /// - Returns: Current tide height in feet, or nil if not available
     func fetchCurrentTideHeight(for station: TideStation) async throws -> Double? {
         let now = Date()
         let calendar = Calendar.current
-
-        // Get data from the last hour to ensure we have recent data
         let startTime = calendar.date(byAdding: .hour, value: -1, to: now)!
 
         let dateFormatter = DateFormatter()
@@ -234,7 +155,7 @@ class TideService: NSObject {
             URLQueryItem(name: "station", value: station.id),
             URLQueryItem(name: "begin_date", value: beginDate),
             URLQueryItem(name: "end_date", value: endDate),
-            URLQueryItem(name: "product", value: "water_level"), // Real-time water levels
+            URLQueryItem(name: "product", value: "water_level"),
             URLQueryItem(name: "datum", value: "MLLW"),
             URLQueryItem(name: "units", value: "english"),
             URLQueryItem(name: "time_zone", value: "gmt"),
@@ -248,11 +169,9 @@ class TideService: NSObject {
         do {
             let response: NOAAWaterLevelResponse = try await performRequest(url)
 
-            // Get the most recent water level reading
             if let latestReading = response.data.last,
                let height = Double(latestReading.v) {
 
-                // DEBUG: Print current tide height info
                 print("🌊 CURRENT TIDE HEIGHT:")
                 print("📍 Station: \(station.name) (\(station.id))")
                 print("⏰ Time: \(latestReading.t)")
@@ -263,19 +182,13 @@ class TideService: NSObject {
                 return height
             }
         } catch {
-            // If real-time data fails, return nil - NO PREDICTIONS
-            print("❌ Real-time data unavailable - no predictions used")
+            print("❌ Real-time data unavailable")
             return nil
         }
 
         return nil
     }
 
-
-
-    /// Searches for tide stations by name
-    /// - Parameter query: The search query string
-    /// - Returns: Array of matching tide stations
     func searchLocations(query: String) async throws -> [TideStation] {
         var components = URLComponents(string: "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json")!
         components.queryItems = [
@@ -304,13 +217,7 @@ class TideService: NSObject {
         }
     }
     
-    /// Finds nearby tide stations by coordinates
-    /// - Parameters:
-    ///   - latitude: The latitude coordinate
-    ///   - longitude: The longitude coordinate
-    /// - Returns: Array of nearby tide stations
     func findNearbyStations(latitude: Double, longitude: Double) async throws -> [TideStation] {
-        // Validate coordinates are within reasonable bounds
         guard latitude >= -90 && latitude <= 90,
               longitude >= -180 && longitude <= 180 else {
             throw TideError.invalidLocation
@@ -331,13 +238,10 @@ class TideService: NSObject {
         
         let stationResponse: NOAAStationsListResponse = try await performRequest(url)
         
-        // Filter out stations that are too far from the requested location
         let stations = stationResponse.stations.filter { station in
             let stationLocation = CLLocation(latitude: station.lat, longitude: station.lng)
             let userLocation = CLLocation(latitude: latitude, longitude: longitude)
-            let distance = stationLocation.distance(from: userLocation) / 1609.34 // Convert meters to miles
-            
-            // Only include stations within 25 miles
+            let distance = stationLocation.distance(from: userLocation) / 1609.34
             return distance <= 25
         }
         
@@ -365,13 +269,6 @@ class TideService: NSObject {
         return formatter.date(from: string)
     }
     
-
-    
-    /// Fetches tide predictions for smooth graph curve (predictions needed for future)
-    /// - Parameters:
-    ///   - station: The tide station to fetch data for
-    ///   - date: The date to fetch data for
-    /// - Returns: Array of predicted tide data points
     private func fetchTidePredictions(for station: TideStation, date: Date) async throws -> [TideData] {
         let calendar = Calendar.current
         let startDate = calendar.startOfDay(for: date)
@@ -391,7 +288,7 @@ class TideService: NSObject {
             URLQueryItem(name: "datum", value: "MLLW"),
             URLQueryItem(name: "units", value: "english"),
             URLQueryItem(name: "time_zone", value: "gmt"),
-            URLQueryItem(name: "interval", value: "6"), // 6-minute intervals for smooth curve
+            URLQueryItem(name: "interval", value: "6"),
             URLQueryItem(name: "format", value: "json")
         ]
 
@@ -409,66 +306,6 @@ class TideService: NSObject {
         }
     }
 
-    /// Fetches actual water level measurements for a specific station and date
-    private func fetchActualWaterLevels(for station: TideStation, date: Date) async throws -> [TideData] {
-        let calendar = Calendar.current
-
-        // Get 3 days of data centered on the requested date for complete coverage
-        let startDate = calendar.date(byAdding: .day, value: -1, to: date)!
-        let endDate = calendar.date(byAdding: .day, value: 2, to: date)!
-
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "yyyyMMdd HH:mm"
-        dateFormatter.timeZone = TimeZone(identifier: "GMT")
-
-        let beginDate = dateFormatter.string(from: startDate)
-        let endDateStr = dateFormatter.string(from: endDate)
-
-        var components = URLComponents(string: baseURL)!
-        components.queryItems = [
-            URLQueryItem(name: "station", value: station.id),
-            URLQueryItem(name: "begin_date", value: beginDate),
-            URLQueryItem(name: "end_date", value: endDateStr),
-            URLQueryItem(name: "product", value: "water_level"), // Actual measurements
-            URLQueryItem(name: "datum", value: "MLLW"),
-            URLQueryItem(name: "units", value: "english"),
-            URLQueryItem(name: "time_zone", value: "gmt"),
-            URLQueryItem(name: "format", value: "json")
-        ]
-
-        guard let url = components.url else {
-            throw TideError.invalidURL
-        }
-
-        let response: NOAAWaterLevelResponse = try await performRequest(url)
-
-        print("📊 ACTUAL WATER LEVEL DATA FOR GRAPH:")
-        print("📍 Station: \(station.name) (\(station.id))")
-        print("📅 Date Range: \(beginDate) to \(endDateStr)")
-        print("🔢 Total measurements: \(response.data.count)")
-
-        let measurements: [TideData] = response.data.compactMap { measurement in
-            guard let date = parseNOAADate(measurement.t),
-                  let height = Double(measurement.v) else {
-                return nil
-            }
-            return TideData(time: date, height: height, type: .normal)
-        }
-
-        // If we don't have enough data, throw an error to fall back to predictions
-        if measurements.count < 10 { // Need at least 10 data points for extremes calculation
-            print("⚠️ Insufficient actual data (\(measurements.count) points), falling back to predictions")
-            throw TideError.noNearbyStations // Use existing error type as fallback indicator
-        }
-
-        return measurements
-    }
-
-    /// Fetches extreme tide data for a specific station and date
-    /// - Parameters:
-    ///   - station: The tide station to fetch data for
-    ///   - date: The date to fetch data for
-    /// - Returns: Array of tide extreme points
     private func fetchTideExtremes(for station: TideStation, date: Date) async throws -> NOAAExtremeResponse {
         let calendar = Calendar.current
         let startDate = calendar.startOfDay(for: date)
@@ -504,7 +341,6 @@ class TideService: NSObject {
         dateFormatter.dateFormat = "yyyy-MM-dd HH:mm"
         dateFormatter.timeZone = TimeZone(identifier: "GMT")
 
-        // DEBUG: Print the API URL being called
         print("🌐 API REQUEST:")
         print("📡 URL: \(url.absoluteString)")
 
@@ -515,17 +351,9 @@ class TideService: NSObject {
                 throw URLError(.badServerResponse)
             }
 
-            // DEBUG: Print raw JSON response
             print("📥 RAW JSON RESPONSE:")
             print("🔢 Status Code: \(httpResponse.statusCode)")
             print("📊 Data Size: \(data.count) bytes")
-
-            if let jsonString = String(data: data, encoding: .utf8) {
-                print("📄 JSON DATA:")
-                print(jsonString)
-            } else {
-                print("❌ Could not convert data to string")
-            }
             print(String(repeating: "=", count: 80))
 
             switch httpResponse.statusCode {

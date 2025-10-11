@@ -16,6 +16,9 @@ struct TideGraph: View {
 
     /// The height of the graph
     let height: CGFloat
+    
+    /// The actual current tide height from NOAA real-time measurements
+    let currentTideHeight: Double?
 
     // STATIONARY CENTER LINE: Current time state
     @State private var currentTime = Date()
@@ -71,8 +74,6 @@ struct TideGraph: View {
         print("   Timezone: \(TimeZone.current.identifier) (GMT\(TimeZone.current.secondsFromGMT()/3600))")
 
         let filteredExtremes = extremeData.filter { extreme in
-            // The extreme.time Date is already correct - it represents the absolute moment
-            // We just need to check if it falls within our local day window
             let isInRange = extreme.time >= startTime && extreme.time < endTime
 
             let gmtFormatter = DateFormatter()
@@ -102,9 +103,6 @@ struct TideGraph: View {
     private func xPosition(for time: Date, currentTime: Date) -> CGFloat {
         let startTime = getStartTime(for: currentTime) // Midnight today
         let endTime = getEndTime(for: currentTime)     // Midnight tomorrow
-        
-        // time is already a proper Date object representing the correct moment
-        // No conversion needed
         
         // Calculate position as fraction of the full day
         let totalDaySeconds = endTime.timeIntervalSince(startTime) // Should be 86400 (24 hours)
@@ -141,14 +139,6 @@ struct TideGraph: View {
             return idx % 3 == 0 ? (date, formatter.string(from: date)) : nil
         }
         return labels
-    }
-
-    // Helper function to convert GMT time to local time
-    private func convertGMTToLocal(_ gmtTime: Date) -> Date {
-        // The Date object from NOAA is already in GMT/UTC
-        // We just return it as-is because Date is timezone-agnostic
-        // The formatting will handle the display timezone
-        return gmtTime
     }
 
     // MARK: - Body
@@ -239,34 +229,20 @@ struct TideGraph: View {
                 }
                 .stroke(Color.red, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
 
-                // White dot at current tide height
-                let (closestBefore, closestAfter) = nearestTidePoints(to: localNow)
-                if let before = closestBefore, let after = closestAfter {
-                    // Linear interpolation for current tide height
-                    let total = after.time.timeIntervalSince(before.time)
-                    let elapsed = localNow.timeIntervalSince(before.time)
-                    let ratio = total > 0 ? elapsed / total : 0
-                    let interpolatedHeight = before.height + (after.height - before.height) * ratio
+                // White dot at current tide height - uses actual NOAA measurements
+                if let actualHeight = currentTideHeight {
                     let x = nowX
-                    let y = yPosition(for: interpolatedHeight)
-                    
-                    let _ = {
-                        print("📍 CURRENT HEIGHT INTERPOLATION:")
-                        print("   Before: \(String(format: "%.1f", before.height)) ft at \(before.time)")
-                        print("   After: \(String(format: "%.1f", after.height)) ft at \(after.time)")
-                        print("   Interpolated: \(String(format: "%.1f", interpolatedHeight)) ft")
-                    }()
+                    let y = yPosition(for: actualHeight)
                     
                     Circle()
                         .fill(Color.white)
                         .frame(width: 10, height: 10)
-                        .overlay(Circle().stroke(Color.accentColor, lineWidth: 2))
                         .position(x: x, y: y)
                 }
             }
         }
         .frame(width: width, height: height + 20)
-        .clipped() // Prevent content from drawing outside bounds
+        .clipped()
         .id(currentTime.timeIntervalSince1970)
         .onReceive(timer) { _ in
             let newTime = Date()
@@ -279,24 +255,7 @@ struct TideGraph: View {
             print("🔄 GRID REFRESH: Initial currentTime set to \(currentTime)")
         }
     }
-
-    // Helper to find the two closest tideData points around a given time
-    private func nearestTidePoints(to time: Date) -> (TideData?, TideData?) {
-        // time is already a proper Date, tide data times are also proper Dates
-        // No conversion needed
-        let sorted = tideData.sorted { $0.time < $1.time }
-        let before = sorted.last(where: { $0.time <= time })
-        let after = sorted.first(where: { $0.time >= time })
-        return (before, after)
-    }
-    
-    // Helper to convert local time to GMT (not needed anymore but keeping for compatibility)
-    private func convertLocalToGMT(_ localTime: Date) -> Date {
-        return localTime
-    }
 }
-
-
 
 // MARK: - NOW Table View
 
@@ -305,22 +264,23 @@ struct NOWTable: View {
 
     @State private var currentTime = Date()
 
-    // Timer publisher that fires every minute
     private let timer = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     var body: some View {
         HStack(spacing: 20) {
-            // Title
+            // White dot to match the graph indicator
+            Circle()
+                .fill(Color.white)
+                .frame(width: 12, height: 12)
+            
             Text("Now:")
                 .font(.system(size: 18, weight: .bold))
                 .foregroundColor(.primary)
 
-            // Current time
             Text(formatCurrentTime(currentTime))
                 .font(.system(size: 18, weight: .bold))
                 .foregroundColor(.secondary)
 
-            // Current tide height from NOAA real-time data
             Text(formatTideHeight(currentTideHeight))
                 .font(.system(size: 18, weight: .bold))
                 .foregroundColor(.secondary)
@@ -334,7 +294,6 @@ struct NOWTable: View {
         }
     }
 
-    // Helper function to format current time for display
     private func formatCurrentTime(_ time: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "h:mm a"
@@ -342,14 +301,8 @@ struct NOWTable: View {
         return formatter.string(from: time)
     }
 
-    // Helper function to format tide height for display
     private func formatTideHeight(_ height: Double?) -> String {
         guard let height = height else { return "-- ft" }
         return String(format: "%.1f ft", height)
     }
 }
-
-// MARK: - Preview
-
-// Preview temporarily disabled due to import issues
-// Will be restored after testing the main fix
